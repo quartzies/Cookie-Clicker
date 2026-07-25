@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cookie Clicker</title>
+    
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    
+    <hta:application 
+        id="cookieApp" 
+        scroll="no"
+        singleinstance="yes"
+    />
+
+    <style>
+        body {
+            text-align: center;
+            user-select: none;
+        }
+        .container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            margin-top: 20px;
+        }
+    </style>
+
+    <script language="JScript">
+        // Global game state
+        let score = 0;
+        let grandmas = 0;
+        let grandmaUnlocked = false;
+
+        // load dir
+        function getAppPath() {
+            var url = window.location.href;
+            url = unescape(url);
+            url = url.replace("file:///", "");
+            url = url.replace(/\//g, "\\");
+            
+            var fso = new ActiveXObject("Scripting.FileSystemObject");
+            return fso.GetParentFolderName(url) + "\\";
+        }
+
+        const appPath = getAppPath();
+        const savePath = appPath + "cookieClickerSave.json";
+
+        function downloadImage(url, destPath) {
+            try {
+                // Fetch img
+                var xhr = new ActiveXObject("MSXML2.XMLHTTP");
+                xhr.open("GET", url, false);
+                xhr.send();
+
+                if (xhr.status === 200) {
+                    var stream = new ActiveXObject("ADODB.Stream");
+                    stream.Open();
+                    stream.Type = 1; // 1 = adTypeBinary
+                    stream.Write(xhr.responseBody);
+                    stream.Position = 0;
+                    stream.SaveToFile(destPath, 2);
+                    stream.Close();
+                    return true;
+                }
+            } catch (e) {
+                return false;
+            }
+            return false;
+        }
+
+        function initializeImages() {
+            var fso = new ActiveXObject("Scripting.FileSystemObject");
+            
+            var cookieUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/2ChocolateChipCookies.jpg/330px-2ChocolateChipCookies.jpg";
+            var grandmaUrl = "https://imageio.forbes.com/specials-images/imageserve/5e00ccaae961e1000739bfd0/0x0.jpg?format=jpg&height=220&width=293&fit=bounds";
+            
+            var cookieLocal = appPath + "cookie.jpg";
+            var grandmaLocal = appPath + "grandma.jpg";
+
+            var cookieImg = document.getElementById("cookieImg");
+            var grandmaImg = document.getElementById("grandma");
+
+            // Handle cookie
+            if (fso.FileExists(cookieLocal)) {
+                cookieImg.src = cookieLocal; // Load from cache
+            } else {
+                if (downloadImage(cookieUrl, cookieLocal)) {
+                    cookieImg.src = cookieLocal; // successfully downloaded it
+                } else {
+                    cookieImg.src = cookieUrl; // Fallback to web if download fails
+                }
+            }
+
+            // Handle grandma
+            if (fso.FileExists(grandmaLocal)) {
+                grandmaImg.src = grandmaLocal; // Load from cache
+            } else {
+                if (downloadImage(grandmaUrl, grandmaLocal)) {
+                    grandmaImg.src = grandmaLocal; // successfully downloaded it
+                } else {
+                    grandmaImg.src = grandmaUrl; // Fallback to web if download fails
+                }
+            }
+        }
+
+        function saveGame() {
+            try {
+                var fso = new ActiveXObject("Scripting.FileSystemObject");
+                var file = fso.CreateTextFile(savePath, true);
+                
+                var gameState = {
+                    score: score,
+                    grandmas: grandmas,
+                    grandmaUnlocked: grandmaUnlocked
+                };
+                
+                file.WriteLine(JSON.stringify(gameState));
+                file.Close();
+            } catch(e) {
+                // If the app doesn't have permission, then your cookie will not be saved
+            }
+        }
+
+        function loadGame() {
+            try {
+                var fso = new ActiveXObject("Scripting.FileSystemObject");
+                if (fso.FileExists(savePath)) {
+                    var file = fso.OpenTextFile(savePath, 1);
+                    var content = file.ReadAll();
+                    file.Close();
+                    
+                    if (content) {
+                        var parsedData = JSON.parse(content);
+                        score = parsedData.score || 0;
+                        grandmas = parsedData.grandmas || 0;
+                        grandmaUnlocked = parsedData.grandmaUnlocked || false;
+                    }
+                }
+            } catch(e) {
+                // Default if the save file doesn't work
+            }
+            updateScore();
+        }
+
+        function updateScore() {
+            document.getElementById("score").textContent = score;
+
+            if (grandmaUnlocked || score >= 10) {
+                grandmaUnlocked = true;
+                document.getElementById("grandma").style.display = "block";
+            }
+        }
+
+        function addScore() {
+            score++;
+            updateScore();
+        }
+
+        function buyGrandma() {
+            if (score >= 10) {
+                score -= 10;
+                grandmas++;
+                updateScore();
+                saveGame();
+            }
+        }
+
+        window.onload = function() {
+            window.resizeTo(800, 500); // Window res
+            initializeImages(); // Cache
+            loadGame(); // Load save file
+            
+            setInterval(function () {
+                score += grandmas;
+                updateScore();
+            }, 1000);
+
+            // Auto-save
+            setInterval(function () {
+                saveGame();
+            }, 5000); // That's 5 seconds
+        };
+    </script>
+</head>
+<body oncontextmenu="return false;">
+
+    <h1>Score: <span id="score">0</span></h1>
+
+    <div class="container">
+        <img
+            id="cookieImg"
+            style="cursor:pointer;"
+            onclick="addScore()"
+            alt="Cookie"
+        >
+
+        <img
+            id="grandma"
+            style="cursor:pointer; display:none;"
+            onclick="buyGrandma()"
+            alt="Grandma"
+        >
+    </div>
+
+</body>
+</html>
